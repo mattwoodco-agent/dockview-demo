@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dockview Demo — IDE Layout</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dockview-core@5.2.0/dist/styles/dockview.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #1e1e2e;
+      --surface:   #181825;
+      --surface2:  #313244;
+      --border:    #45475a;
+      --text:      #cdd6f4;
+      --subtext:   #a6adc8;
+      --accent:    #89b4fa;
+      --green:     #a6e3a1;
+      --yellow:    #f9e2af;
+      --red:       #f38ba8;
+      --pink:      #f5c2e7;
+      --mauve:     #cba6f7;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px;
+      overflow: hidden;
+    }
+
+    /* ── Top bar ── */
+    #topbar {
+      height: 40px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+    #topbar .logo {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+    #topbar .logo span { color: var(--pink); }
+    #topbar .tag {
+      font-size: 11px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 7px;
+      color: var(--subtext);
+    }
+    #topbar .spacer { flex: 1; }
+    #topbar a {
+      color: var(--subtext);
+      text-decoration: none;
+      font-size: 12px;
+      transition: color .15s;
+    }
+    #topbar a:hover { color: var(--accent); }
+
+    /* ── Layout wrapper ── */
+    #layout {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 40px);
+    }
+
+    #dock-container {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── Dockview theme overrides ── */
+    .dockview-theme-dark {
+      --dv-background-color: var(--bg);
+      --dv-paneview-header-border-color: var(--border);
+      --dv-separator-border: var(--border);
+      --dv-tabs-and-actions-container-background-color: var(--surface);
+      --dv-activegroup-visiblepanel-tab-background-color: var(--bg);
+      --dv-activegroup-hiddenpanel-tab-background-color: var(--surface);
+      --dv-inactivegroup-visiblepanel-tab-background-color: var(--surface);
+      --dv-inactivegroup-hiddenpanel-tab-background-color: var(--surface);
+      --dv-tab-close-icon: var(--subtext);
+      --dv-activegroup-visiblepanel-tab-color: var(--text);
+      --dv-activegroup-hiddenpanel-tab-color: var(--subtext);
+      --dv-inactivegroup-visiblepanel-tab-color: var(--subtext);
+      --dv-inactivegroup-hiddenpanel-tab-color: var(--subtext);
+      --dv-drag-over-background-color: rgba(137, 180, 250, 0.08);
+      --dv-drag-over-border-color: var(--accent);
+      --dv-group-view-background-color: var(--bg);
+      --dv-tabs-container-scrollbar-color: var(--border);
+    }
+
+    /* ── Panel contents ── */
+    .panel {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background: var(--bg);
+    }
+
+    /* Explorer */
+    .explorer { padding: 8px 0; }
+    .explorer-section {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--subtext);
+      padding: 6px 16px 4px;
+      text-transform: uppercase;
+    }
+    .file-tree { list-style: none; }
+    .file-tree li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 16px 3px 24px;
+      cursor: pointer;
+      border-radius: 0;
+      transition: background .1s;
+      font-size: 13px;
+    }
+    .file-tree li:hover { background: var(--surface2); }
+    .file-tree li.active { background: rgba(137,180,250,.15); color: var(--accent); }
+    .file-tree .icon { font-size: 14px; flex-shrink: 0; }
+    .file-tree .folder { color: var(--yellow); }
+    .file-tree .ts    { color: var(--accent); }
+    .file-tree .js    { color: var(--yellow); }
+    .file-tree .css   { color: var(--pink); }
+    .file-tree .json  { color: var(--green); }
+    .file-tree .html  { color: var(--red); }
+    .file-tree .md    { color: var(--subtext); }
+    .file-tree .sub { padding-left: 40px; }
+
+    /* Code editor */
+    .code-wrap {
+      display: flex;
+      height: 100%;
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .line-nums {
+      width: 44px;
+      flex-shrink: 0;
+      text-align: right;
+      padding: 16px 10px 16px 0;
+      color: var(--border);
+      user-select: none;
+      border-right: 1px solid var(--surface2);
+    }
+    .code-body { padding: 16px 20px; flex: 1; overflow: auto; white-space: pre; }
+    .kw  { color: var(--mauve); }
+    .fn  { color: var(--accent); }
+    .str { color: var(--green); }
+    .cm  { color: var(--subtext); font-style: italic; }
+    .num { color: var(--pink); }
+    .tp  { color: var(--yellow); }
+
+    /* Terminal */
+    .terminal {
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 12.5px;
+      line-height: 1.6;
+      padding: 12px 16px;
+      height: 100%;
+      overflow-y: auto;
+      color: var(--text);
+    }
+    .terminal .prompt { color: var(--green); }
+    .terminal .cmd    { color: var(--text); }
+    .terminal .out    { color: var(--subtext); }
+    .terminal .err    { color: var(--red); }
+    .terminal .ok     { color: var(--green); }
+    .terminal-line    { margin-bottom: 2px; }
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 14px;
+      background: var(--accent);
+      animation: blink 1.1s step-end infinite;
+      vertical-align: text-bottom;
+      margin-left: 2px;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    /* Output */
+    .output { padding: 14px 16px; font-family: monospace; font-size: 12.5px; line-height: 1.7; }
+    .output .pass { color: var(--green); }
+    .output .fail { color: var(--red); }
+    .output .info { color: var(--accent); }
+    .output .warn { color: var(--yellow); }
+    .output .section { color: var(--mauve); font-weight: 600; margin-top: 8px; }
+
+    /* Search */
+    .search-panel { padding: 14px 16px; }
+    .search-input-wrap {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .search-input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      padding: 5px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-btn {
+      background: var(--accent);
+      color: var(--surface);
+      border: none;
+      border-radius: 4px;
+      padding: 5px 12px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .search-result { font-size: 12.5px; margin-bottom: 4px; }
+    .search-result .file-ref { color: var(--accent); font-family: monospace; }
+    .search-result .match { color: var(--text); }
+    .search-result .highlight { background: rgba(249,226,175,.25); color: var(--yellow); }
+
+    /* Git */
+    .git-panel { padding: 14px 16px; }
+    .git-section-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+      color: var(--subtext); margin-bottom: 8px;
+    }
+    .git-file { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 12.5px; }
+    .git-file .badge {
+      font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px;
+      font-family: monospace;
+    }
+    .badge-m { background: rgba(249,226,175,.2); color: var(--yellow); }
+    .badge-a { background: rgba(166,227,161,.2); color: var(--green); }
+    .badge-d { background: rgba(243,139,168,.2); color: var(--red); }
+    .commit-msg {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 4px; padding: 6px 10px; color: var(--text);
+      font-size: 13px; width: 100%; outline: none; margin: 10px 0 6px;
+    }
+    .commit-btn {
+      background: var(--green); color: var(--surface); border: none;
+      border-radius: 4px; padding: 6px 14px; cursor: pointer;
+      font-size: 12px; font-weight: 700;
+    }
+
+    /* Welcome */
+    .welcome {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; height: 100%; text-align: center; gap: 12px;
+      padding: 24px;
+    }
+    .welcome h2 { font-size: 1.6rem; color: var(--accent); }
+    .welcome p { color: var(--subtext); max-width: 400px; line-height: 1.6; }
+    .welcome .badge-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+    .welcome .chip {
+      font-size: 11px; padding: 3px 10px; border-radius: 20px;
+      border: 1px solid var(--border); color: var(--subtext);
+    }
+
+    /* Mobile notice */
+    #mobile-msg {
+      display: none;
+      position: fixed; inset: 0;
+      background: var(--bg);
+      z-index: 9999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      gap: 16px;
+    }
+    #mobile-msg h2 { color: var(--accent); font-size: 1.4rem; }
+    #mobile-msg p  { color: var(--subtext); line-height: 1.6; max-width: 320px; }
+    #mobile-msg a  { color: var(--accent); }
+    @media (max-width: 640px) {
+      #mobile-msg { display: flex; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Mobile fallback -->
+<div id="mobile-msg">
+  <div style="font-size:3rem">🖥️</div>
+  <h2>Best on Desktop</h2>
+  <p>
+    This demo uses <strong>Dockview</strong> — a docking layout manager built for
+    IDE-style interfaces. It works best on a larger screen where you can drag,
+    drop, and rearrange panels freely.
+  </p>
+  <p>
+    <a href="https://dockview.dev" target="_blank">Learn more at dockview.dev →</a>
+  </p>
+</div>
+
+<!-- App shell -->
+<div id="topbar">
+  <span class="logo">dock<span>view</span> demo</span>
+  <span class="tag">v5.2.0</span>
+  <span class="tag">IDE layout</span>
+  <span class="spacer"></span>
+  <a href="https://dockview.dev" target="_blank">docs</a>
+  <a href="https://github.com/mathuo/dockview" target="_blank" style="margin-left:12px">github</a>
+</div>
+
+<div id="layout">
+  <div id="dock-container"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/dockview-core@5.2.0/dist/dockview-core.min.js"></script>
+<script>
+(function () {
+  const dv = window['dockview-core'];
+
+  // ── Panel content builders ──────────────────────────────────────────
+
+  function makeExplorer() {
+    const el = document.createElement('div');
+    el.className = 'panel explorer';
+    el.innerHTML = `
+      <div class="explorer-section">Project</div>
+      <ul class="file-tree">
+        <li><span class="icon folder">📁</span> src</li>
+        <li class="sub active"><span class="icon ts">TS</span> main.ts</li>
+        <li class="sub"><span class="icon ts">TS</span> layout.ts</li>
+        <li class="sub"><span class="icon ts">TS</span> panels.ts</li>
+        <li class="sub"><span class="icon css">CSS</span> styles.css</li>
+        <li><span class="icon folder">📁</span> public</li>
+        <li class="sub"><span class="icon html">HTML</span> index.html</li>
+        <li><span class="icon json">JSON</span> package.json</li>
+        <li><span class="icon json">JSON</span> tsconfig.json</li>
+        <li><span class="icon md">MD</span> README.md</li>
+      </ul>
+    `;
+    el.querySelectorAll('.file-tree li').forEach(li => {
+      li.addEventListener('click', () => {
+        el.querySelectorAll('.file-tree li').forEach(x => x.classList.remove('active'));
+        li.classList.add('active');
+      });
+    });
+    return el;
+  }
+
+  function makeEditor() {
+    const el = document.createElement('div');
+    el.className = 'panel';
+    el.innerHTML = `<div class="code-wrap">
+      <div class="line-nums">${Array.from({length:28},(_,i)=>i+1).join('<br>')}</div>
+      <div class="code-body"><span class="cm">// main.ts — Dockview IDE demo</span>
+<span class="kw">import</span> { <span class="fn">createDockview</span> } <span class="kw">from</span> <span class="str">'dockview-core'</span>;
+
+<span class="kw">const</span> <span class="fn">container</span> = document.<span class="fn">getElementById</span>(<span class="str">'app'</span>)!;
+
+<span class="kw">const</span> api = <span class="fn">createDockview</span>(container, {
+  <span class="fn">createComponent</span>(<span class="tp">options</span>) {
+    <span class="kw">const</span> el = document.<span class="fn">createElement</span>(<span class="str">'div'</span>);
+    <span class="kw">return</span> {
+      element: el,
+      <span class="fn">init</span>(<span class="tp">params</span>) {
+        el.textContent = params.params?.label ?? <span class="str">'Panel'</span>;
+      },
+    };
+  },
+});
+
+<span class="cm">// Add panels</span>
+api.<span class="fn">addPanel</span>({ id: <span class="str">'explorer'</span>, component: <span class="str">'explorer'</span>, title: <span class="str">'Explorer'</span> });
+api.<span class="fn">addPanel</span>({ id: <span class="str">'editor'</span>,   component: <span class="str">'editor'</span>,   title: <span class="str">'main.ts'</span>,
+  position: { referencePanel: <span class="str">'explorer'</span>, direction: <span class="str">'right'</span> },
+});
+api.<span class="fn">addPanel</span>({ id: <span class="str">'terminal'</span>, component: <span class="str">'terminal'</span>, title: <span class="str">'Terminal'</span>,
+  position: { referencePanel: <span class="str">'editor'</span>,   direction: <span class="str">'below'</span> },
+});
+
+console.<span class="fn">log</span>(<span class="str">'Layout ready'</span>, api.<span class="fn">totalPanels</span>);
+</div></div>`;
+    return el;
+  }
+
+  function makeTerminal() {
+    const el = document.createElement('div');
+    el.className = 'panel';
+    const t = document.createElement('div');
+    t.className = 'terminal';
+    const lines = [
+      ['prompt', '~/project'],['cmd',' $ npm install'],
+      ['out','added 0 packages in 312ms'],['out',''],
+      ['prompt', '~/project'],['cmd',' $ npm run build'],
+      ['ok','> dockview-demo@1.0.0 build'],
+      ['ok','> tsc --noEmit && vite build'],
+      ['out',''],
+      ['out','vite v5.2.0 building for production...'],
+      ['out','transforming...'],
+      ['ok','✓ 3 modules transformed.'],
+      ['out','dist/index.html             0.42 kB'],
+      ['out','dist/assets/main.js       112.38 kB │ gzip: 38.1 kB'],
+      ['ok','✓ built in 1.24s'],
+      ['out',''],
+      ['prompt','~/project'],['cmd',' $ '],
+    ];
+    t.innerHTML = lines.map(([cls, txt]) =>
+      `<div class="terminal-line"><span class="${cls}">${txt}</span>${txt === ' $ ' ? '<span class="cursor"></span>' : ''}</div>`
+    ).join('');
+    el.appendChild(t);
+    return el;
+  }
+
+  function makeOutput() {
+    const el = document.createElement('div');
+    el.className = 'panel';
+    el.innerHTML = `<div class="output">
+<div class="section">Test Results</div>
+<div class="pass">✓ createDockview returns DockviewApi (2ms)</div>
+<div class="pass">✓ addPanel adds panel to layout (1ms)</div>
+<div class="pass">✓ panel positions resolve correctly (3ms)</div>
+<div class="pass">✓ drag-and-drop updates layout state (5ms)</div>
+<div class="pass">✓ toJSON serializes layout (1ms)</div>
+<div class="pass">✓ fromJSON restores layout (4ms)</div>
+<div class="warn">⚠ floating panels not tested (skipped)</div>
+<div class="fail">✗ popout window unavailable in jsdom (expected)</div>
+<div style="margin-top:10px;color:var(--subtext)">Test Suites: <span class="pass">1 passed</span>, 1 total</div>
+<div style="color:var(--subtext)">Tests:       <span class="pass">6 passed</span>, <span class="warn">1 skipped</span>, <span class="fail">1 failed</span>, 8 total</div>
+<div style="color:var(--subtext)">Time:        0.341s</div>
+</div>`;
+    return el;
+  }
+
+  function makeSearch() {
+    const el = document.createElement('div');
+    el.className = 'panel';
+    el.innerHTML = `<div class="search-panel">
+<div class="search-input-wrap">
+  <input class="search-input" placeholder="Search..." value="addPanel" />
+  <button class="search-btn">Search</button>
+</div>
+<div class="search-result"><span class="file-ref">src/main.ts:19</span><br><span class="match">api.<span class="highlight">addPanel</span>({ id: 'explorer', component: 'explorer' })</span></div>
+<div class="search-result"><span class="file-ref">src/main.ts:20</span><br><span class="match">api.<span class="highlight">addPanel</span>({ id: 'editor', component: 'editor' })</span></div>
+<div class="search-result"><span class="file-ref">src/layout.ts:44</span><br><span class="match">export function <span class="highlight">addPanel</span>(api, id, opts) { ... }</span></div>
+<div class="search-result"><span class="file-ref">src/panels.ts:8</span><br><span class="match">registry.<span class="highlight">addPanel</span> = (key, factory) => map.set(key, factory);</span></div>
+</div>`;
+    return el;
+  }
+
+  function makeGit() {
+    const el = document.createElement('div');
+    el.className = 'panel';
+    el.innerHTML = `<div class="git-panel">
+<div class="git-section-title">Changes</div>
+<div class="git-file"><span class="badge badge-m">M</span> src/main.ts</div>
+<div class="git-file"><span class="badge badge-m">M</span> src/layout.ts</div>
+<div class="git-file"><span class="badge badge-a">A</span> src/panels.ts</div>
+<div class="git-file"><span class="badge badge-d">D</span> src/old-layout.ts</div>
+<div class="git-section-title" style="margin-top:14px">Commit</div>
+<input class="commit-msg" placeholder="Message..." value="feat: add dockview IDE layout" />
+<button class="commit-btn">Commit to main</button>
+</div>`;
+    return el;
+  }
+
+  function makeWelcome() {
+    const el = document.createElement('div');
+    el.className = 'panel';
+    el.innerHTML = `<div class="welcome">
+<div style="font-size:2.5rem">⚓</div>
+<h2>Dockview</h2>
+<p>A zero-dependency docking layout manager. Drag tabs between groups, resize splits, and float panels anywhere.</p>
+<div class="badge-row">
+  <span class="chip">Drag &amp; Drop</span>
+  <span class="chip">Floating Panels</span>
+  <span class="chip">Popout Windows</span>
+  <span class="chip">Serializable</span>
+  <span class="chip">Zero Dependencies</span>
+</div>
+</div>`;
+    return el;
+  }
+
+  // ── Factory map ─────────────────────────────────────────────────────
+  const factories = {
+    explorer: makeExplorer,
+    editor:   makeEditor,
+    terminal: makeTerminal,
+    output:   makeOutput,
+    search:   makeSearch,
+    git:      makeGit,
+    welcome:  makeWelcome,
+  };
+
+  function makePanel(componentId) {
+    const fn = factories[componentId] || makeWelcome;
+    const element = fn();
+    return {
+      element,
+      init(_params) {},
+      dispose() {},
+    };
+  }
+
+  // ── Create dockview ─────────────────────────────────────────────────
+  const container = document.getElementById('dock-container');
+  const api = dv.createDockview(container, {
+    className: 'dockview-theme-dark',
+    createComponent(options) {
+      return makePanel(options.name);
+    },
+  });
+
+  // ── Layout ──────────────────────────────────────────────────────────
+  // Column 1: Explorer + Git (left sidebar)
+  const explorer = api.addPanel({ id: 'explorer', component: 'explorer', title: '📁 Explorer' });
+  const git      = api.addPanel({ id: 'git',      component: 'git',      title: '⎇ Source Control',
+    position: { referencePanel: 'explorer', direction: 'below' },
+  });
+
+  // Column 2: Editor + Welcome (main area)
+  const editor  = api.addPanel({ id: 'editor',  component: 'editor',  title: '📄 main.ts',
+    position: { referencePanel: 'explorer', direction: 'right' },
+  });
+  const welcome = api.addPanel({ id: 'welcome', component: 'welcome', title: '🏠 Welcome',
+    position: { referencePanel: 'editor', direction: 'within' },
+  });
+
+  // Column 3: Search + Output (right sidebar)
+  const search = api.addPanel({ id: 'search', component: 'search', title: '🔍 Search',
+    position: { referencePanel: 'editor', direction: 'right' },
+  });
+  const output = api.addPanel({ id: 'output', component: 'output', title: '✅ Test Output',
+    position: { referencePanel: 'search', direction: 'within' },
+  });
+
+  // Bottom: Terminal (full width below editor + search)
+  const terminal = api.addPanel({ id: 'terminal', component: 'terminal', title: '> Terminal',
+    position: { referencePanel: 'editor', direction: 'below' },
+  });
+
+  // Size the left sidebar narrower
+  try {
+    explorer.group.api.setSize({ width: 200 });
+    search.group.api.setSize({ width: 240 });
+    terminal.group.api.setSize({ height: 180 });
+  } catch (_) {}
+
+  // Make editor the active tab
+  editor.api.setActive();
+
+})();
+</script>
+</body>
+</html>
